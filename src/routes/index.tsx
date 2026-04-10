@@ -1,87 +1,162 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { getDashboard } from '#/features/auth/auth.functions'
+import { requireSessionUser } from '#/features/auth/require-session'
+import { formatTwd } from '#/lib/money/amount'
+import { Badge } from '#/components/ui/badge'
+import { Button } from '#/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#/components/ui/table'
+import { ScrollArea } from '#/components/ui/scroll-area'
 
-export const Route = createFileRoute('/')({ component: App })
+export const Route = createFileRoute('/')({
+  beforeLoad: async () => {
+    await requireSessionUser()
+  },
+  loader: async () => {
+    return getDashboard()
+  },
+  component: Dashboard,
+})
 
-function App() {
+function typeLabel(t: string) {
+  switch (t) {
+    case 'EXPENSE_DEBT':
+      return '消費欠款'
+    case 'EXPENSE_PREPAY_APPLY':
+      return '沖預付'
+    case 'PREPAYMENT':
+      return '預付款'
+    case 'SETTLEMENT':
+      return '還款'
+    case 'ADJUSTMENT':
+      return '調整'
+    default:
+      return t
+  }
+}
+
+function Dashboard() {
+  const data = Route.useLoaderData()
+
   return (
-    <main className="page-wrap px-4 pb-8 pt-14">
-      <section className="island-shell rise-in relative overflow-hidden rounded-[2rem] px-6 py-10 sm:px-10 sm:py-14">
-        <div className="pointer-events-none absolute -left-20 -top-24 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(79,184,178,0.32),transparent_66%)]" />
-        <div className="pointer-events-none absolute -bottom-20 -right-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(47,106,74,0.18),transparent_66%)]" />
-        <p className="island-kicker mb-3">TanStack Start Base Template</p>
-        <h1 className="display-title mb-5 max-w-3xl text-4xl leading-[1.02] font-bold tracking-tight text-[var(--sea-ink)] sm:text-6xl">
-          Start simple, ship quickly.
-        </h1>
-        <p className="mb-8 max-w-2xl text-base text-[var(--sea-ink-soft)] sm:text-lg">
-          This base starter intentionally keeps things light: two routes, clean
-          structure, and the essentials you need to build from scratch.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <a
-            href="/about"
-            className="rounded-full border border-[rgba(50,143,151,0.3)] bg-[rgba(79,184,178,0.14)] px-5 py-2.5 text-sm font-semibold text-[var(--lagoon-deep)] no-underline transition hover:-translate-y-0.5 hover:bg-[rgba(79,184,178,0.24)]"
-          >
-            About This Starter
-          </a>
-          <a
-            href="https://tanstack.com/router"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-full border border-[rgba(23,58,64,0.2)] bg-white/50 px-5 py-2.5 text-sm font-semibold text-[var(--sea-ink)] no-underline transition hover:-translate-y-0.5 hover:border-[rgba(23,58,64,0.35)]"
-          >
-            Router Guide
-          </a>
-        </div>
-      </section>
+    <main className="mx-auto max-w-5xl space-y-8 px-4 py-8">
+      <div>
+        <h1 className="text-3xl font-semibold tracking-tight">總覽</h1>
+        <p className="text-muted-foreground mt-1 text-sm">消費債務與預付款分開計算，明細可回溯交易。</p>
+      </div>
 
-      <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          [
-            'Type-Safe Routing',
-            'Routes and links stay in sync across every page.',
-          ],
-          [
-            'Server Functions',
-            'Call server code from your UI without creating API boilerplate.',
-          ],
-          [
-            'Streaming by Default',
-            'Ship progressively rendered responses for faster experiences.',
-          ],
-          [
-            'Tailwind Native',
-            'Design quickly with utility-first styling and reusable tokens.',
-          ],
-        ].map(([title, desc], index) => (
-          <article
-            key={title}
-            className="island-shell feature-card rise-in rounded-2xl p-5"
-            style={{ animationDelay: `${index * 90 + 80}ms` }}
-          >
-            <h2 className="mb-2 text-base font-semibold text-[var(--sea-ink)]">
-              {title}
-            </h2>
-            <p className="m-0 text-sm text-[var(--sea-ink-soft)]">{desc}</p>
-          </article>
-        ))}
-      </section>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>我欠他人（消費）</CardDescription>
+            <CardTitle className="text-destructive text-2xl">
+              {formatTwd(data.totalOwedByMeCents)}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>他人欠我（消費）</CardDescription>
+            <CardTitle className="text-2xl">{formatTwd(data.totalOwedToMeCents)}</CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
 
-      <section className="island-shell mt-8 rounded-2xl p-6">
-        <p className="island-kicker mb-2">Quick Start</p>
-        <ul className="m-0 list-disc space-y-2 pl-5 text-sm text-[var(--sea-ink-soft)]">
-          <li>
-            Edit <code>src/routes/index.tsx</code> to customize the home page.
-          </li>
-          <li>
-            Update <code>src/components/Header.tsx</code> and{' '}
-            <code>src/components/Footer.tsx</code> for brand links.
-          </li>
-          <li>
-            Add routes in <code>src/routes</code> and tweak visual tokens in{' '}
-            <code>src/styles.css</code>.
-          </li>
-        </ul>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>與同事的帳</CardTitle>
+          <CardDescription>點擊列上的同事查看往來明細</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {data.peers.length === 0 ? (
+            <p className="text-muted-foreground text-sm">尚無帳務紀錄，先建立一筆交易吧。</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>同事</TableHead>
+                  <TableHead className="text-right">消費淨額</TableHead>
+                  <TableHead className="text-right">預付淨額</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.peers.map((p) => (
+                  <TableRow key={p.peerId}>
+                    <TableCell className="font-medium">{p.peerUsername}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatTwd(p.expenseCents)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatTwd(p.prepaymentCents)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link to="/peers/$peerId" params={{ peerId: p.peerId }}>
+                          明細
+                        </Link>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>最近變動</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ScrollArea className="h-[320px] pr-4">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>類型</TableHead>
+                  <TableHead>說明</TableHead>
+                  <TableHead className="text-right">金額</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.recentLogs.map((l) => (
+                  <TableRow key={l.id}>
+                    <TableCell>
+                      <Badge variant="secondary">{typeLabel(l.type)}</Badge>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-sm">
+                      {l.fromUsername} → {l.toUsername}
+                      {l.transactionId ? (
+                        <>
+                          {' · '}
+                          <Link
+                            to="/transactions/$transactionId"
+                            params={{ transactionId: l.transactionId }}
+                            className="text-primary underline-offset-4 hover:underline"
+                          >
+                            {l.transactionTitle ?? '交易'}
+                          </Link>
+                        </>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatTwd(l.amountCents)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollArea>
+        </CardContent>
+      </Card>
     </main>
   )
 }

@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum PaymentLogType {
+  EXPENSE_DEBT
+  EXPENSE_PREPAY_APPLY
+  PREPAYMENT
+  SETTLEMENT
+  ADJUSTMENT
+}
+
+type TransactionParticipant {
+  userId         String @db.ObjectId
+  originalCents  Int
+  allocatedCents Int
+}
+
+model User {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  username     String   @unique
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions          Session[]
+  transactionsPaid  Transaction[]    @relation("TransactionPayer")
+  paymentLogsFrom   PaymentLog[]     @relation("PaymentFrom")
+  paymentLogsTo     PaymentLog[]     @relation("PaymentTo")
+  balancesAsUser    AccountBalance[] @relation("BalanceUser")
+  balancesAsPeer    AccountBalance[] @relation("BalancePeer")
+}
+
+model Session {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  token     String   @unique
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Transaction {
+  id           String                   @id @default(auto()) @map("_id") @db.ObjectId
+  title        String
+  payerId      String                   @db.ObjectId
+  payer        User                     @relation("TransactionPayer", fields: [payerId], references: [id])
+  finalCents   Int
+  participants TransactionParticipant[]
+  createdAt    DateTime                 @default(now())
+
+  paymentLogs PaymentLog[]
+
+  @@index([payerId])
+  @@index([createdAt])
+}
+
+model AccountBalance {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String   @db.ObjectId
+  peerId          String   @db.ObjectId
+  user            User     @relation("BalanceUser", fields: [userId], references: [id])
+  peer            User     @relation("BalancePeer", fields: [peerId], references: [id])
+  expenseCents    Int      @default(0)
+  prepaymentCents Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, peerId])
+  @@index([userId])
+  @@index([peerId])
+}
+
+model PaymentLog {
+  id            String          @id @default(auto()) @map("_id") @db.ObjectId
+  fromUserId    String          @db.ObjectId
+  toUserId      String          @db.ObjectId
+  amountCents   Int
+  type          PaymentLogType
+  transactionId String?         @db.ObjectId
+  transaction   Transaction?    @relation(fields: [transactionId], references: [id])
+  fromUser      User            @relation("PaymentFrom", fields: [fromUserId], references: [id])
+  toUser        User            @relation("PaymentTo", fields: [toUserId], references: [id])
+  note          String?
+  createdAt     DateTime        @default(now())
+
+  @@index([fromUserId, toUserId])
+  @@index([transactionId])
+  @@index([createdAt])
+}

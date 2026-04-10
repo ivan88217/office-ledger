@@ -186,6 +186,15 @@ Loaders simplify your data fetching logic dramatically. Check out more informati
 
 Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
 
+## OfficeLedger V1 假設
+
+- **同事帳號**：已登入使用者可從導覽「同事」預先建立帳號（可選填 Email；留空則產生占位信箱僅供登入）。密碼請離線交給對方。
+- **單一辦公室、單一幣別**：新台幣，金額以「分」整數儲存。
+- **還款**：僅沖消費欠款；後端拒絕超額還款；UI 會顯示對象的欠款上限。
+- **交易更正**：V1 不提供修改或刪除已入帳交易；錯帳需另案處理（未實作）。
+- **資料庫**：Prisma + MongoDB；寫入使用交易時需 **replica set**（本機可用 Docker 或 Atlas）。
+- **分攤**：原始金額為「元」整數算式（僅 `+`）；實付總額按比例取整後，餘額依餘數排序補貼；餘數相同時付款人最後補貼，其餘依表單順序。
+
 # Learn More
 
 You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
