@@ -32,33 +32,43 @@ function NewPrepaymentPage() {
   const { users, currentUserId } = Route.useLoaderData()
   const submitFn = useServerFn(createPrepaymentEntry)
 
-  const [toUserId, setToUserId] = useState('')
+  const [direction, setDirection] = useState<'PAYER_TO_RECEIVER' | 'RECEIVER_RECORDS_PAYER'>(
+    'PAYER_TO_RECEIVER',
+  )
+  const [peerUserId, setPeerUserId] = useState('')
   const [amountYuan, setAmountYuan] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
   const others = users.filter((u) => u.id !== currentUserId)
 
   useEffect(() => {
-    if (others.length && !toUserId) {
-      setToUserId(others[0].id)
+    if (others.length && !peerUserId) {
+      setPeerUserId(others[0].id)
     }
-  }, [others, toUserId])
+  }, [others, peerUserId])
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    setNotice(null)
     setPending(true)
     try {
       const y = Number(amountYuan)
       if (!Number.isInteger(y) || y <= 0) {
         throw new Error('請輸入正整數金額（元）')
       }
-      await submitFn({
-        data: { toUserId, amountCents: yuanToCents(y) },
+      const res = await submitFn({
+        data: { direction, peerUserId, amountCents: yuanToCents(y) },
       })
+      if (res.requiresConfirmation) {
+        setNotice('已送出待對方確認，對方確認後才會正式入帳。')
+      }
       await router.invalidate()
-      await router.navigate({ to: '/' })
+      if (!res.requiresConfirmation) {
+        await router.navigate({ to: '/' })
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : '建立失敗')
     } finally {
@@ -70,7 +80,9 @@ function NewPrepaymentPage() {
     <main className="mx-auto max-w-lg space-y-6 px-4 py-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">預付款</h1>
-        <p className="text-muted-foreground mt-1 text-sm">先付給同事，之後消費會優先沖抵預付。</p>
+        <p className="text-muted-foreground mt-1 text-sm">
+          可由預付方送出，或由接收方代填；預付方送出需接收方確認後才生效。
+        </p>
       </div>
 
       <Card>
@@ -85,14 +97,37 @@ function NewPrepaymentPage() {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
+            {notice ? (
+              <Alert>
+                <AlertDescription>{notice}</AlertDescription>
+              </Alert>
+            ) : null}
 
             {others.length === 0 ? (
               <p className="text-muted-foreground text-sm">尚無其他使用者可選，請先請同事註冊。</p>
             ) : (
               <>
                 <div className="space-y-2">
-                  <Label>付給</Label>
-                  <Select value={toUserId} onValueChange={setToUserId} required>
+                  <Label>填寫身份</Label>
+                  <Select
+                    value={direction}
+                    onValueChange={(value: 'PAYER_TO_RECEIVER' | 'RECEIVER_RECORDS_PAYER') =>
+                      setDirection(value)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PAYER_TO_RECEIVER">我是預付方（對方需確認）</SelectItem>
+                      <SelectItem value="RECEIVER_RECORDS_PAYER">我是接收方（立即入帳）</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>{direction === 'PAYER_TO_RECEIVER' ? '我預付給' : '誰預付給我'}</Label>
+                  <Select value={peerUserId} onValueChange={setPeerUserId} required>
                     <SelectTrigger>
                       <SelectValue placeholder="選擇同事" />
                     </SelectTrigger>
@@ -118,7 +153,7 @@ function NewPrepaymentPage() {
                 </div>
 
                 <Button type="submit" className="w-full" disabled={pending}>
-                  {pending ? '處理中…' : '確認預付'}
+                  {pending ? '處理中…' : direction === 'PAYER_TO_RECEIVER' ? '送出待確認' : '確認入帳'}
                 </Button>
               </>
             )}

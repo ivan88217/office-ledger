@@ -1,7 +1,7 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useQuery } from '@tanstack/react-query'
-import { LogOut, Menu } from 'lucide-react'
+import { KeyRound, LogOut, Menu } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import {
   DropdownMenu,
@@ -15,10 +15,10 @@ import ThemeToggle from '#/components/ThemeToggle'
 
 const nav = [
   { to: '/' as const, label: '總覽' },
-  { to: '/colleagues' as const, label: '同事' },
-  { to: '/transactions/new' as const, label: '新交易' },
+  { to: '/transactions/new' as const, label: '記帳' },
   { to: '/prepayments/new' as const, label: '預付款' },
   { to: '/settlements/new' as const, label: '還款' },
+  { to: '/colleagues' as const, label: '同事列表' },
 ]
 
 export function AppHeader() {
@@ -77,6 +77,12 @@ export function AppHeader() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  <DropdownMenuItem asChild>
+                    <Link to="/settings/password">
+                      <KeyRound className="mr-2 h-4 w-4" />
+                      更換密碼
+                    </Link>
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onLogout()}>
                     <LogOut className="mr-2 h-4 w-4" />
                     登出
@@ -99,6 +105,12 @@ export function AppHeader() {
                         <Link to={item.to}>{item.label}</Link>
                       </Button>
                     ))}
+                    <Button variant="ghost" className="justify-start" asChild>
+                      <Link to="/settings/password">
+                        <KeyRound className="mr-2 h-4 w-4" />
+                        更換密碼
+                      </Link>
+                    </Button>
                     <Button variant="ghost" className="justify-start" onClick={() => onLogout()}>
                       <LogOut className="mr-2 h-4 w-4" />
                       登出

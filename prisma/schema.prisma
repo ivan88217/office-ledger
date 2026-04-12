@@ -11,8 +11,20 @@ enum PaymentLogType {
   EXPENSE_DEBT
   EXPENSE_PREPAY_APPLY
   PREPAYMENT
+  PREPAYMENT_REFUND
   SETTLEMENT
   ADJUSTMENT
+}
+
+enum PrepaymentRequestStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum PrepaymentRequestKind {
+  PREPAYMENT
+  REFUND
 }
 
 type TransactionParticipant {
@@ -33,8 +45,8 @@ model User {
   transactionsPaid  Transaction[]    @relation("TransactionPayer")
   paymentLogsFrom   PaymentLog[]     @relation("PaymentFrom")
   paymentLogsTo     PaymentLog[]     @relation("PaymentTo")
-  balancesAsUser    AccountBalance[] @relation("BalanceUser")
-  balancesAsPeer    AccountBalance[] @relation("BalancePeer")
+  prepaymentRequestsFrom PrepaymentRequest[] @relation("PrepaymentRequestFrom")
+  prepaymentRequestsTo   PrepaymentRequest[] @relation("PrepaymentRequestTo")
 }
 
 model Session {
@@ -63,21 +75,6 @@ model Transaction {
   @@index([createdAt])
 }
 
-model AccountBalance {
-  id              String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId          String   @db.ObjectId
-  peerId          String   @db.ObjectId
-  user            User     @relation("BalanceUser", fields: [userId], references: [id])
-  peer            User     @relation("BalancePeer", fields: [peerId], references: [id])
-  expenseCents    Int      @default(0)
-  prepaymentCents Int      @default(0)
-  updatedAt       DateTime @updatedAt
-
-  @@unique([userId, peerId])
-  @@index([userId])
-  @@index([peerId])
-}
-
 model PaymentLog {
   id            String          @id @default(auto()) @map("_id") @db.ObjectId
   fromUserId    String          @db.ObjectId
@@ -94,4 +91,24 @@ model PaymentLog {
   @@index([fromUserId, toUserId])
   @@index([transactionId])
   @@index([createdAt])
+}
+
+model PrepaymentRequest {
+  id         String                  @id @default(auto()) @map("_id") @db.ObjectId
+  fromUserId String                  @db.ObjectId
+  toUserId   String                  @db.ObjectId
+  amountCents Int
+  kind       PrepaymentRequestKind    @default(PREPAYMENT)
+  status     PrepaymentRequestStatus @default(PENDING)
+  createdByUserId String             @db.ObjectId
+  confirmedAt DateTime?
+  rejectedAt  DateTime?
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  fromUser User @relation("PrepaymentRequestFrom", fields: [fromUserId], references: [id])
+  toUser   User @relation("PrepaymentRequestTo", fields: [toUserId], references: [id])
+
+  @@index([fromUserId, toUserId, status])
+  @@index([toUserId, status, createdAt])
 }

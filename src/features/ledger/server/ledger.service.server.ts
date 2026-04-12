@@ -1,34 +1,31 @@
 import type { PrismaClient } from '@prisma/client'
 import { PaymentLogType } from '@prisma/client'
+import { summarizePairLedger } from '#/features/ledger/domain/ledger-state'
 
 type Tx = Omit<
   PrismaClient,
   '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'
 >
 
-export async function getOrCreateBalance(
-  tx: Tx,
-  userId: string,
-  peerId: string,
-): Promise<{ id: string; expenseCents: number; prepaymentCents: number }> {
-  const existing = await tx.accountBalance.findUnique({
-    where: { userId_peerId: { userId, peerId } },
+async function listPairLogs(tx: Tx, userId: string, peerId: string) {
+  return tx.paymentLog.findMany({
+    where: {
+      OR: [
+        { fromUserId: userId, toUserId: peerId },
+        { fromUserId: peerId, toUserId: userId },
+      ],
+    },
+    select: {
+      id: true,
+      fromUserId: true,
+      toUserId: true,
+      amountCents: true,
+      type: true,
+      transactionId: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: 'asc' },
   })
-  if (existing) {
-    return {
-      id: existing.id,
-      expenseCents: existing.expenseCents,
-      prepaymentCents: existing.prepaymentCents,
-    }
-  }
-  const created = await tx.accountBalance.create({
-    data: { userId, peerId, expenseCents: 0, prepaymentCents: 0 },
-  })
-  return {
-    id: created.id,
-    expenseCents: created.expenseCents,
-    prepaymentCents: created.prepaymentCents,
-  }
 }
 
 /**
@@ -47,22 +44,17 @@ export async function applyExpenseDebtForParticipant(
   const { debtorId, creditorId, debtCents, transactionId } = params
   if (debtCents <= 0) return
 
-  const forward = await getOrCreateBalance(tx, debtorId, creditorId)
-  const reverse = await getOrCreateBalance(tx, creditorId, debtorId)
-
-  const prepayAvailable = Math.max(0, forward.prepaymentCents)
+  const pairLogs = await listPairLogs(tx, debtorId, creditorId)
+  const pairSummary = summarizePairLedger({
+    userId: debtorId,
+    peerId: creditorId,
+    logs: pairLogs,
+  })
+  const prepayAvailable = pairSummary.myPrepaymentBalanceCents
   const applyPrepay = Math.min(prepayAvailable, debtCents)
   const debtRemain = debtCents - applyPrepay
 
   if (applyPrepay > 0) {
-    await tx.accountBalance.update({
-      where: { id: forward.id },
-      data: { prepaymentCents: forward.prepaymentCents - applyPrepay },
-    })
-    await tx.accountBalance.update({
-      where: { id: reverse.id },
-      data: { prepaymentCents: reverse.prepaymentCents + applyPrepay },
-    })
     await tx.paymentLog.create({
       data: {
         fromUserId: debtorId,
@@ -76,14 +68,6 @@ export async function applyExpenseDebtForParticipant(
   }
 
   if (debtRemain > 0) {
-    await tx.accountBalance.update({
-      where: { id: forward.id },
-      data: { expenseCents: forward.expenseCents - debtRemain },
-    })
-    await tx.accountBalance.update({
-      where: { id: reverse.id },
-      data: { expenseCents: reverse.expenseCents + debtRemain },
-    })
     await tx.paymentLog.create({
       data: {
         fromUserId: debtorId,
@@ -103,25 +87,68 @@ export async function applyPrepayment(
   const { fromUserId, toUserId, amountCents } = params
   if (amountCents <= 0) return
 
-  const forward = await getOrCreateBalance(tx, fromUserId, toUserId)
-  const reverse = await getOrCreateBalance(tx, toUserId, fromUserId)
+  const pairLogs = await listPairLogs(tx, fromUserId, toUserId)
+  const pairSummary = summarizePairLedger({
+    userId: fromUserId,
+    peerId: toUserId,
+    logs: pairLogs,
+  })
+  const settlementCents = Math.min(amountCents, pairSummary.iOweCents)
+  const remainingPrepaymentCents = amountCents - settlementCents
 
-  await tx.accountBalance.update({
-    where: { id: forward.id },
-    data: { prepaymentCents: forward.prepaymentCents + amountCents },
+  if (settlementCents > 0) {
+    await tx.paymentLog.create({
+      data: {
+        fromUserId,
+        toUserId,
+        amountCents: settlementCents,
+        type: PaymentLogType.SETTLEMENT,
+        note: '預付款沖抵消費欠款',
+      },
+    })
+  }
+
+  if (remainingPrepaymentCents > 0) {
+    await tx.paymentLog.create({
+      data: {
+        fromUserId,
+        toUserId,
+        amountCents: remainingPrepaymentCents,
+        type: PaymentLogType.PREPAYMENT,
+        note: '預付款',
+      },
+    })
+  }
+}
+
+/**
+ * 返還預付款：fromUser 返還給 toUser，會減少「toUser 曾預付給 fromUser」的餘額。
+ */
+export async function applyPrepaymentRefund(
+  tx: Tx,
+  params: { fromUserId: string; toUserId: string; amountCents: number },
+): Promise<void> {
+  const { fromUserId, toUserId, amountCents } = params
+  if (amountCents <= 0) return
+
+  const pairLogs = await listPairLogs(tx, fromUserId, toUserId)
+  const pairSummary = summarizePairLedger({
+    userId: fromUserId,
+    peerId: toUserId,
+    logs: pairLogs,
   })
-  await tx.accountBalance.update({
-    where: { id: reverse.id },
-    data: { prepaymentCents: reverse.prepaymentCents - amountCents },
-  })
+  const refundable = pairSummary.peerPrepaymentBalanceCents
+  if (refundable < amountCents) {
+    throw new Error('返還金額超過可返還的預付餘額')
+  }
 
   await tx.paymentLog.create({
     data: {
       fromUserId,
       toUserId,
       amountCents,
-      type: PaymentLogType.PREPAYMENT,
-      note: '預付款',
+      type: PaymentLogType.PREPAYMENT_REFUND,
+      note: '返還預付款',
     },
   })
 }
@@ -129,27 +156,26 @@ export async function applyPrepayment(
 /** 還款：減少「我欠對方」的消費債務（fromUser 付給 toUser） */
 export async function applySettlement(
   tx: Tx,
-  params: { fromUserId: string; toUserId: string; amountCents: number },
+  params: {
+    fromUserId: string
+    toUserId: string
+    amountCents: number
+    transactionId?: string | null
+  },
 ): Promise<void> {
-  const { fromUserId, toUserId, amountCents } = params
+  const { fromUserId, toUserId, amountCents, transactionId } = params
   if (amountCents <= 0) return
 
-  const forward = await getOrCreateBalance(tx, fromUserId, toUserId)
-  const reverse = await getOrCreateBalance(tx, toUserId, fromUserId)
-
-  const owedByFrom = -forward.expenseCents
+  const pairLogs = await listPairLogs(tx, fromUserId, toUserId)
+  const pairSummary = summarizePairLedger({
+    userId: fromUserId,
+    peerId: toUserId,
+    logs: pairLogs,
+  })
+  const owedByFrom = pairSummary.iOweCents
   if (owedByFrom < amountCents) {
     throw new Error('還款金額超過目前消費欠款，請調整金額')
   }
-
-  await tx.accountBalance.update({
-    where: { id: forward.id },
-    data: { expenseCents: forward.expenseCents + amountCents },
-  })
-  await tx.accountBalance.update({
-    where: { id: reverse.id },
-    data: { expenseCents: reverse.expenseCents - amountCents },
-  })
 
   await tx.paymentLog.create({
     data: {
@@ -158,6 +184,7 @@ export async function applySettlement(
       amountCents,
       type: PaymentLogType.SETTLEMENT,
       note: '還款',
+      transactionId,
     },
   })
 }

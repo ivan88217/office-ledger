@@ -16,6 +16,7 @@ import { Route as ColleaguesIndexRouteImport } from './routes/colleagues/index'
 import { Route as TransactionsNewRouteImport } from './routes/transactions/new'
 import { Route as TransactionsTransactionIdRouteImport } from './routes/transactions/$transactionId'
 import { Route as SettlementsNewRouteImport } from './routes/settlements/new'
+import { Route as SettingsPasswordRouteImport } from './routes/settings/password'
 import { Route as PrepaymentsNewRouteImport } from './routes/prepayments/new'
 import { Route as PeersPeerIdRouteImport } from './routes/peers/$peerId'
 import { Route as ColleaguesNewRouteImport } from './routes/colleagues/new'
@@ -56,6 +57,11 @@ const SettlementsNewRoute = SettlementsNewRouteImport.update({
   path: '/settlements/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsPasswordRoute = SettingsPasswordRouteImport.update({
+  id: '/settings/password',
+  path: '/settings/password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrepaymentsNewRoute = PrepaymentsNewRouteImport.update({
   id: '/prepayments/new',
   path: '/prepayments/new',
@@ -79,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/colleagues/new': typeof ColleaguesNewRoute
   '/peers/$peerId': typeof PeersPeerIdRoute
   '/prepayments/new': typeof PrepaymentsNewRoute
+  '/settings/password': typeof SettingsPasswordRoute
   '/settlements/new': typeof SettlementsNewRoute
   '/transactions/$transactionId': typeof TransactionsTransactionIdRoute
   '/transactions/new': typeof TransactionsNewRoute
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/colleagues/new': typeof ColleaguesNewRoute
   '/peers/$peerId': typeof PeersPeerIdRoute
   '/prepayments/new': typeof PrepaymentsNewRoute
+  '/settings/password': typeof SettingsPasswordRoute
   '/settlements/new': typeof SettlementsNewRoute
   '/transactions/$transactionId': typeof TransactionsTransactionIdRoute
   '/transactions/new': typeof TransactionsNewRoute
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/colleagues/new': typeof ColleaguesNewRoute
   '/peers/$peerId': typeof PeersPeerIdRoute
   '/prepayments/new': typeof PrepaymentsNewRoute
+  '/settings/password': typeof SettingsPasswordRoute
   '/settlements/new': typeof SettlementsNewRoute
   '/transactions/$transactionId': typeof TransactionsTransactionIdRoute
   '/transactions/new': typeof TransactionsNewRoute
@@ -118,6 +127,7 @@ export interface FileRouteTypes {
     | '/colleagues/new'
     | '/peers/$peerId'
     | '/prepayments/new'
+    | '/settings/password'
     | '/settlements/new'
     | '/transactions/$transactionId'
     | '/transactions/new'
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
     | '/colleagues/new'
     | '/peers/$peerId'
     | '/prepayments/new'
+    | '/settings/password'
     | '/settlements/new'
     | '/transactions/$transactionId'
     | '/transactions/new'
@@ -142,6 +153,7 @@ export interface FileRouteTypes {
     | '/colleagues/new'
     | '/peers/$peerId'
     | '/prepayments/new'
+    | '/settings/password'
     | '/settlements/new'
     | '/transactions/$transactionId'
     | '/transactions/new'
@@ -155,6 +167,7 @@ export interface RootRouteChildren {
   ColleaguesNewRoute: typeof ColleaguesNewRoute
   PeersPeerIdRoute: typeof PeersPeerIdRoute
   PrepaymentsNewRoute: typeof PrepaymentsNewRoute
+  SettingsPasswordRoute: typeof SettingsPasswordRoute
   SettlementsNewRoute: typeof SettlementsNewRoute
   TransactionsTransactionIdRoute: typeof TransactionsTransactionIdRoute
   TransactionsNewRoute: typeof TransactionsNewRoute
@@ -212,6 +225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettlementsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/password': {
+      id: '/settings/password'
+      path: '/settings/password'
+      fullPath: '/settings/password'
+      preLoaderRoute: typeof SettingsPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/prepayments/new': {
       id: '/prepayments/new'
       path: '/prepayments/new'
@@ -243,6 +263,7 @@ const rootRouteChildren: RootRouteChildren = {
   ColleaguesNewRoute: ColleaguesNewRoute,
   PeersPeerIdRoute: PeersPeerIdRoute,
   PrepaymentsNewRoute: PrepaymentsNewRoute,
+  SettingsPasswordRoute: SettingsPasswordRoute,
   SettlementsNewRoute: SettlementsNewRoute,
   TransactionsTransactionIdRoute: TransactionsTransactionIdRoute,
   TransactionsNewRoute: TransactionsNewRoute,

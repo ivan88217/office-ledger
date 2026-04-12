@@ -3,47 +3,42 @@ import { computeAllocations } from './allocation'
 
 describe('computeAllocations', () => {
   it('allocates proportionally and sums to finalCents', () => {
-    const payerId = 'p'
     const res = computeAllocations({
-      finalCents: 100,
-      payerId,
+      finalCents: 10000,
       participants: [
-        { userId: 'a', originalCents: 30, order: 0 },
-        { userId: 'b', originalCents: 70, order: 1 },
-        { userId: payerId, originalCents: 0, order: 2 },
+        { userId: 'a', originalCents: 3000, order: 0 },
+        { userId: 'b', originalCents: 7000, order: 1 },
+        { userId: 'p', originalCents: 0, order: 2 },
       ],
     })
-    expect(res.reduce((s, r) => s + r.allocatedCents, 0)).toBe(100)
+    expect(res.reduce((s, r) => s + r.allocatedCents, 0)).toBe(10000)
     const byId = Object.fromEntries(res.map((r) => [r.userId, r.allocatedCents]))
-    expect(byId.a + byId.b + byId[payerId]).toBe(100)
+    expect(byId.a + byId.b + byId.p).toBe(10000)
   })
 
-  it('tie-break: same remainder puts payer last for bonus cents', () => {
-    // Three equal originals, finalCents=100 → floor 33 each, remainder 1
-    const payerId = 'payer'
+  it('allocates by yuan and distributes remainder by fractional part', () => {
     const res = computeAllocations({
-      finalCents: 100,
-      payerId,
+      finalCents: 50000,
       participants: [
-        { userId: 'a', originalCents: 1, order: 0 },
-        { userId: 'b', originalCents: 1, order: 1 },
-        { userId: payerId, originalCents: 1, order: 2 },
+        { userId: 'a', originalCents: 25000, order: 0 },
+        { userId: 'b', originalCents: 20000, order: 1 },
+        { userId: 'c', originalCents: 10000, order: 2 },
       ],
     })
     const byId = Object.fromEntries(res.map((r) => [r.userId, r.allocatedCents]))
-    // Payer should not get the +1 when remainders tie
-    expect(byId[payerId]).toBe(33)
-    expect(byId.a + byId.b).toBe(67)
+    expect(byId.a).toBe(22700)
+    expect(byId.b).toBe(18200)
+    expect(byId.c).toBe(9100)
+    expect(byId.a + byId.b + byId.c).toBe(50000)
   })
 
   it('throws on duplicate user ids', () => {
     expect(() =>
       computeAllocations({
-        finalCents: 10,
-        payerId: 'a',
+        finalCents: 1000,
         participants: [
-          { userId: 'a', originalCents: 5, order: 0 },
-          { userId: 'a', originalCents: 5, order: 1 },
+          { userId: 'a', originalCents: 500, order: 0 },
+          { userId: 'a', originalCents: 500, order: 1 },
         ],
       }),
     ).toThrow('重複')
