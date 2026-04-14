@@ -1,6 +1,6 @@
 {
     "$schema": "node_modules/wrangler/config-schema.json",
-    "name": "<YOUR_PROJECT_NAME>",
+    "name": "office-ledger",
     // Set this to today's date
     "compatibility_date": "2026-04-14",
     "compatibility_flags": ["nodejs_compat"],
