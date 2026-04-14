@@ -14,7 +14,7 @@ const config = defineConfig({
     tsconfigPaths({ projects: ['./tsconfig.json'] }),
     tailwindcss(),
     tanstackStart(),
-    nitro(),
+    // nitro(),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     viteReact(),
   ],
